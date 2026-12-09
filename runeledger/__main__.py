@@ -8,7 +8,8 @@ from pathlib import Path
 from .collection import read_collection, sort_collection
 from .playrate import load_play_rates
 from .prices import load_catalog, usd_to_pln_rate
-from .report import write_csvs, write_workbooks
+from .report import write_csvs, write_lists
+from .stats import write_stats
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO_DIR / ".cache"
@@ -69,7 +70,8 @@ def main() -> None:
     stem = args.collection.stem
     import_dir = output_dir / f"{stem}-piltover-import"
     import_dir.mkdir(exist_ok=True)
-    write_workbooks(cards, output_dir / f"{stem}-keep.xlsx", output_dir / f"{stem}-bulk.xlsx", args.currency, sources)
+    write_lists(cards, output_dir / f"{stem}-keep.xlsx", output_dir / f"{stem}-bulk.xlsx")
+    write_stats(cards, output_dir / f"{stem}-stats.xlsx", args.currency, sources)
     write_csvs(cards, source_columns, import_dir / "keep.csv", import_dir / "bulk.csv")
 
     keep, bulk = sum(s.keep for s in cards), sum(s.bulk for s in cards)
