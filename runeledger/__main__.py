@@ -1,13 +1,13 @@
 """Split a Piltover Archive Riftbound collection export into cards to keep and bulk."""
 
 import argparse
-import csv
 import os
 from pathlib import Path
 
-from .collection import read_collection, sort_collection
+from .cardmarket import load_cardmarket
+from .collection import price_collection, read_rows, sort_collection
 from .playrate import load_play_rates
-from .prices import load_catalog, usd_to_pln_rate
+from .prices import load_tcgplayer, pln_per
 from .report import write_csvs, write_lists
 from .stats import write_stats
 
@@ -30,7 +30,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(prog="runeledger", description=__doc__)
     parser.add_argument("collection", type=Path, help="CSV exported from Piltover Archive")
     parser.add_argument("-o", "--output-dir", type=Path, help="where to write results (default: next to the CSV)")
-    parser.add_argument("--currency", choices=["PLN", "USD"], default="PLN")
+    parser.add_argument("--prices", choices=["cardmarket", "tcgplayer"], default="cardmarket",
+                        help="cardmarket: trend price in EUR (default); tcgplayer: US market price in USD")
+    parser.add_argument("--currency", choices=["PLN", "EUR", "USD"], default="PLN")
     parser.add_argument("--min-value", type=float, default=2.0,
                         help="keep every copy worth at least this much (default: 2)")
     parser.add_argument("--min-play-rate", type=float, default=3.0,
@@ -41,16 +43,19 @@ def main() -> None:
     args = parser.parse_args()
     load_env_file(ENV_FILE)
 
-    with args.collection.open(encoding="utf-8-sig", newline="") as file:
-        reader = csv.DictReader(file)
-        source_columns = list(reader.fieldnames or [])
-        prefixes = {row["Set Prefix"] for row in reader}
+    source_columns, rows = read_rows(args.collection)
+    catalog, prices = load_tcgplayer({row["Set Prefix"] for row in rows})
+    if args.prices == "cardmarket":
+        prices, price_currency = load_cardmarket(rows, catalog), "EUR"
+        sources = ["Prices: Cardmarket price guide, trend"]
+    else:
+        price_currency = "USD"
+        sources = ["Prices: TCGplayer market price via tcgcsv.com"]
 
-    sources = ["Prices: TCGplayer market price via tcgcsv.com"]
-    rate = 1.0
-    if args.currency == "PLN":
-        rate = usd_to_pln_rate()
-        sources.append(f"USD -> PLN: {rate} (NBP)")
+    factor = 1.0
+    if args.currency != price_currency:
+        factor = pln_per(price_currency) / pln_per(args.currency)
+        sources.append(f"{price_currency} -> {args.currency}: {factor:.4f} (NBP)")
 
     play_rates = None
     if api_key := os.environ.get("TOPDECK_API_KEY"):
@@ -62,7 +67,7 @@ def main() -> None:
         sources.append("Play rates: not used (TOPDECK_API_KEY is not set), split by price only")
         print(f"TOPDECK_API_KEY is not set (in {ENV_FILE} or the environment): splitting by price only.")
 
-    owned = read_collection(args.collection, load_catalog(prefixes), rate, play_rates)
+    owned = price_collection(rows, catalog, prices, factor, play_rates)
     cards = sort_collection(owned, args.min_value, args.min_play_rate / 100)
 
     output_dir = args.output_dir or args.collection.parent
@@ -76,8 +81,10 @@ def main() -> None:
 
     keep, bulk = sum(s.keep for s in cards), sum(s.bulk for s in cards)
     unmatched = sum(1 for s in cards if s.card.catalog is None)
-    print(f"Keep {keep} cards, bulk {bulk} cards, {unmatched} unmatched rows -> {output_dir}")
-    for source in sources[1:]:
+    unpriced = sum(1 for s in cards if s.card.price is None)
+    print(f"Keep {keep} cards, bulk {bulk} cards -> {output_dir}")
+    print(f"Rows without card data: {unmatched}, without price: {unpriced}")
+    for source in sources:
         print(source)
 
 

@@ -42,7 +42,8 @@ def _overview(sheet, cards: list[Sorted], currency: str, sources: list[str]) -> 
         (f"Bulk value ({currency})", _value(cards, lambda s: s.bulk)),
         ("Kept as valuable", sum(s.keep for s in cards if s.reason == "valuable")),
         ("Kept as playable", sum(s.keep for s in cards if s.reason == "playable")),
-        ("Not found on TCGplayer", sum(s.card.quantity for s in cards if s.card.catalog is None)),
+        ("Without card data", sum(s.card.quantity for s in cards if s.card.catalog is None)),
+        ("Without price", sum(s.card.quantity for s in cards if s.card.price is None)),
     ]
     for label, value in rows:
         sheet.append([label, value])

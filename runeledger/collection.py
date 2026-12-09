@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .playrate import PlayRates
-from .prices import CatalogCard, pick_price
+from .prices import CatalogCard, Prices, pick_price
 
 DOMAINS = ["Fury", "Calm", "Mind", "Body", "Chaos", "Order"]
 GROUPS = ["Legends", "Battlefields", *DOMAINS, "Multi & Colorless", "Runes", "Tokens", "Unmatched"]
@@ -63,15 +63,23 @@ class Sorted:
     reason: str
 
 
-def read_collection(path: Path, catalog: dict[str, CatalogCard], rate: float,
-                    play_rates: PlayRates | None) -> list[OwnedCard]:
-    owned = []
+def read_rows(path: Path) -> tuple[list[str], list[dict[str, str]]]:
     with path.open(encoding="utf-8-sig", newline="") as file:
-        for row in csv.DictReader(file):
-            card = catalog.get(row["Variant Number"])
-            price, note = pick_price(card, row["Foil"].lower() == "true", rate) if card else (None, "not found on TCGplayer")
-            play_rate = play_rates.of(row["Card Name"]) if play_rates else None
-            owned.append(OwnedCard(row, card, price, play_rate, note))
+        reader = csv.DictReader(file)
+        return list(reader.fieldnames or []), list(reader)
+
+
+def price_collection(rows: list[dict[str, str]], catalog: dict[str, CatalogCard], prices: Prices,
+                     factor: float, play_rates: PlayRates | None) -> list[OwnedCard]:
+    owned = []
+    for row in rows:
+        number = row["Variant Number"]
+        if number in prices:
+            price, note = pick_price(prices[number], row["Foil"].lower() == "true", factor)
+        else:
+            price, note = None, "no price found"
+        play_rate = play_rates.of(row["Card Name"]) if play_rates else None
+        owned.append(OwnedCard(row, catalog.get(number), price, play_rate, note))
     return owned
 
 

@@ -23,7 +23,8 @@ Obok pliku CSV (albo w `-o folder`) powstają:
 
 ## Źródła danych
 
-- Typ karty, domena i cena: TCGplayer przez [tcgcsv.com](https://tcgcsv.com) (cena rynkowa, osobno foil i non-foil). Ceny są przeliczane na PLN po średnim kursie NBP.
+- Typ karty i domena: TCGplayer przez [tcgcsv.com](https://tcgcsv.com), dopasowane po numerze karty.
+- Ceny: domyślnie **Cardmarket**, czyli trend z publicznego cennika (price guide), osobno dla foil i non-foil, w euro. Cardmarket nie podaje numerów kart, więc karta jest dopasowywana po nazwie w edycji Cardmarketu, która ma najwięcej wspólnych nazw z danym zestawem. Jeśli jest kilka wersji o tej samej nazwie (np. zwykła i alt-art), wersja Standard dostaje najtańszą, a pozostałe najdroższą. Z opcją `--prices tcgplayer` ceny pochodzą z TCGplayera (rynek amerykański, w dolarach). Ceny są przeliczane po średnim kursie NBP.
 - Grywalność: decklisty z zakończonych turniejów. Data provided by [TopDeck.gg](https://topdeck.gg).
 
 Do grywalności potrzebny jest darmowy klucz API TopDeck.gg, który wygenerujesz na <https://topdeck.gg/developers>. Bez klucza skrypt dzieli karty tylko po cenie. Skopiuj `.env.example` do `.env` i wpisz w nim klucz:
@@ -50,7 +51,8 @@ python -m venv .venv
 Opcje:
 
 - `-o folder`: gdzie zapisać wynik
-- `--currency USD`: ceny w dolarach (wtedy `--min-value` też jest w USD)
+- `--prices tcgplayer`: ceny z TCGplayera zamiast z Cardmarketu
+- `--currency EUR` albo `--currency USD`: waluta wyniku (wtedy `--min-value` też jest w tej walucie)
 - `--min-value 5`: próg wartości karty
 - `--min-play-rate 5`: próg grywalności w procentach
 - `--days 30`: z ilu ostatnich dni brać turnieje
