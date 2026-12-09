@@ -6,3 +6,4 @@ output/
 .claude/skills/
 .cache/
 .env
+.agents/
