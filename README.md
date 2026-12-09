@@ -16,6 +16,7 @@ Next to the CSV (or in `-o folder`) you get:
 - `<name>-keep.xlsx` and `<name>-bulk.xlsx`: **for reading**. Cards are grouped in the order Legends, Battlefields, Fury, Calm, Mind, Body, Chaos, Order, Multi & Colorless, Runes, Tokens. Each group is sorted from the most valuable card down, with a thick line between groups. Every card shows its type, domain, price, play rate and the reason for the decision, and the header filter can show a single group.
 - `<name>-stats.xlsx`: collection statistics, with these sheets:
   - **Overview**: number of cards, unique cards and foils; value of the whole collection and of the keep and bulk parts; how many cards were kept as valuable and how many as playable; data sources
+  - **Changes**: cards that moved since the previous run: **to keep** or **to bulk** (with price, play rate and reason before and now), plus **new** and **removed** cards. The same moves are printed in the console.
   - **Groups**, **Sets**, **Rarities**: card counts, keep/bulk and value by group, set and rarity
   - **Most valuable**: the 20 most valuable cards
   - **Most played**: the 20 owned cards most played in tournaments (only with a TopDeck.gg key)
@@ -34,6 +35,10 @@ TOPDECK_API_KEY=your-key
 ```
 
 `.env` is listed in `.gitignore`, so the key never reaches the repo. You can also set the `TOPDECK_API_KEY` environment variable instead of using the file. Downloaded play rates are cached per day in `.cache/`, so later runs on the same day don't call the API again.
+
+## History
+
+Each run saves a snapshot of every card's decision in `.history/` (one file per day, ignored by git). A run compares itself with the latest snapshot from an earlier day, so running the script several times on one day always compares against the same baseline. The first run has nothing to compare with yet.
 
 ## Installation
 

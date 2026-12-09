@@ -7,16 +7,19 @@ from pathlib import Path
 from openpyxl import Workbook
 
 from .collection import GROUPS, Sorted
+from .history import Change, Snapshot
 from .report import HEADER_FONT, header, money_format, set_widths
 
 RARITIES = ["Common", "Uncommon", "Rare", "Epic", "Showcase"]
 TOP = 20
 
 
-def write_stats(cards: list[Sorted], path: Path, currency: str, sources: list[str]) -> None:
+def write_stats(cards: list[Sorted], path: Path, currency: str, sources: list[str],
+                previous: Snapshot | None, current: Snapshot, changes: list[Change]) -> None:
     workbook = Workbook()
     workbook.active.title = "Overview"
     _overview(workbook.active, cards, currency, sources)
+    _changes(workbook.create_sheet("Changes"), previous, current, changes)
     _breakdown(workbook.create_sheet("Groups"), cards, "Group", lambda s: s.card.group, GROUPS, currency)
     _breakdown(workbook.create_sheet("Sets"), cards, "Set", lambda s: s.card.row["Set"], [], currency)
     _breakdown(workbook.create_sheet("Rarities"), cards, "Rarity", lambda s: s.card.row["Rarity"], RARITIES, currency)
@@ -53,6 +56,33 @@ def _overview(sheet, cards: list[Sorted], currency: str, sources: list[str]) -> 
     for source in sources:
         sheet.append([source])
     set_widths(sheet, [28, 12])
+
+
+def _changes(sheet, previous: Snapshot | None, current: Snapshot, changes: list[Change]) -> None:
+    """Cards that moved between keep and bulk, or appeared or disappeared, since the previous run."""
+    if previous is None:
+        sheet.append(["No earlier run yet. Changes show up from the next run on a later day."])
+        set_widths(sheet, [60])
+        return
+    sheet.append([f"Compared with the run from {previous.day}: {len(changes)} changes"])
+    sheet[1][0].font = HEADER_FONT
+    if (previous.currency, previous.price_source) != (current.currency, current.price_source):
+        sheet.append([f"Note: the previous run used {previous.price_source} in {previous.currency}, "
+                      "so prices are not directly comparable."])
+    sheet.append([])
+    columns = ["Change", "Card", "Number", "Foil", "Keep before", "Keep now", "Price before", "Price now",
+               "Play % before", "Play % now", "Reason before", "Reason now"]
+    header(sheet, columns)
+    first_row = sheet.max_row + 1
+    percent = lambda rate: None if rate is None else round(rate * 100, 1)
+    for c in changes:
+        sheet.append([c.change, c.name, c.number, "yes" if c.foil else "", c.keep_before, c.keep_now,
+                      c.price_before, c.price_now, percent(c.play_before), percent(c.play_now),
+                      c.reason_before, c.reason_now])
+    for row in sheet.iter_rows(min_row=first_row, min_col=7, max_col=8):
+        for cell in row:
+            cell.number_format = "0.00"
+    set_widths(sheet, [10, 34, 10, 6, 11, 9, 12, 10, 13, 11, 13, 11])
 
 
 def _breakdown(sheet, cards: list[Sorted], label: str, key: Callable[[Sorted], str],

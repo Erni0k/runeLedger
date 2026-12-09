@@ -4,6 +4,7 @@ import argparse
 import os
 from pathlib import Path
 
+from . import history
 from .cardmarket import load_cardmarket
 from .collection import price_collection, read_rows, sort_collection
 from .playrate import load_play_rates
@@ -14,6 +15,7 @@ from .stats import write_stats
 REPO_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO_DIR / ".cache"
 ENV_FILE = REPO_DIR / ".env"
+HISTORY_DIR = REPO_DIR / ".history"
 
 
 def load_env_file(path: Path) -> None:
@@ -75,8 +77,13 @@ def main() -> None:
     stem = args.collection.stem
     import_dir = output_dir / f"{stem}-piltover-import"
     import_dir.mkdir(exist_ok=True)
+    current = history.snapshot_of(cards, args.currency, args.prices)
+    previous = history.load_previous(HISTORY_DIR, current.day)
+    changes = history.compare(previous, current) if previous else []
+    history.save(current, HISTORY_DIR)
+
     write_lists(cards, output_dir / f"{stem}-keep.xlsx", output_dir / f"{stem}-bulk.xlsx")
-    write_stats(cards, output_dir / f"{stem}-stats.xlsx", args.currency, sources)
+    write_stats(cards, output_dir / f"{stem}-stats.xlsx", args.currency, sources, previous, current, changes)
     write_csvs(cards, source_columns, import_dir / "keep.csv", import_dir / "bulk.csv")
 
     keep, bulk = sum(s.keep for s in cards), sum(s.bulk for s in cards)
@@ -86,6 +93,14 @@ def main() -> None:
     print(f"Rows without card data: {unmatched}, without price: {unpriced}")
     for source in sources:
         print(source)
+    if previous is None:
+        print("Changes: no earlier run to compare with yet.")
+    else:
+        counts = {kind: sum(1 for c in changes if c.change == kind) for kind in ("to keep", "to bulk", "new", "removed")}
+        print(f"Changes since {previous.day}: " + ", ".join(f"{n} {kind}" for kind, n in counts.items()))
+        for c in changes:
+            if c.change in ("to keep", "to bulk"):
+                print(f"  {c.change:8} {c.name} ({c.number}{', foil' if c.foil else ''}): {c.reason_before} -> {c.reason_now}")
 
 
 if __name__ == "__main__":
