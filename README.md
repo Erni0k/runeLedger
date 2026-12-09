@@ -13,10 +13,8 @@ Wszystko inne trafia do **bulk**.
 
 Obok pliku CSV (albo w `-o folder`) powstają:
 
-- `<nazwa>-sorted.xlsx`: **do czytania**. Ma trzy arkusze:
-  - **Summary**: liczba kart i wartość keep/bulk w każdej grupie
-  - **Keep** i **Bulk**: karty pogrupowane w kolejności Legends, Battlefields, Fury, Calm, Mind, Body, Chaos, Order, Multi & Colorless, Runes, Tokens. W każdej grupie są posortowane od najdroższej, a gruba linia oddziela kolejne grupy. Każda karta ma typ, domenę, cenę, procent grywalności i powód decyzji, a filtr w nagłówku pozwala pokazać jedną grupę.
-- `<nazwa>-keep.csv` i `<nazwa>-bulk.csv`: **do importu w Piltover Archive**. Mają dokładnie ten sam format co eksport, zmienia się tylko ilość. W polskim Excelu otworzą się jako jedna kolumna, więc do przeglądania używaj pliku `.xlsx`.
+- `<nazwa>-keep.xlsx` i `<nazwa>-bulk.xlsx`: **do czytania**. Karty są pogrupowane w kolejności Legends, Battlefields, Fury, Calm, Mind, Body, Chaos, Order, Multi & Colorless, Runes, Tokens. W każdej grupie są posortowane od najdroższej, a gruba linia oddziela kolejne grupy. Każda karta ma typ, domenę, cenę, procent grywalności i powód decyzji, a filtr w nagłówku pozwala pokazać jedną grupę. Drugi arkusz, **Summary**, pokazuje liczbę kart i wartość keep/bulk w każdej grupie.
+- `<nazwa>-piltover-import\keep.csv` i `bulk.csv`: **tylko do importu w Piltover Archive**. Mają dokładnie ten sam format co eksport, zmienia się tylko ilość. W polskim Excelu otworzą się jako jedna kolumna, bo Excel oczekuje średników, a Piltover przecinków.
 
 ## Źródła danych
 

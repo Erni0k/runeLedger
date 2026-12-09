@@ -33,16 +33,17 @@ def write_csvs(cards: list[Sorted], source_columns: list[str], keep_path: Path, 
                     writer.writerow({**s.card.row, "Quantity": quantity(s)})
 
 
-def write_workbook(cards: list[Sorted], path: Path, currency: str, sources: list[str]) -> None:
-    workbook = Workbook()
-    _write_summary(workbook.active, cards, currency, sources)
-    _write_list(workbook.create_sheet("Keep"), cards, KEEP)
-    _write_list(workbook.create_sheet("Bulk"), cards, BULK)
-    workbook.save(path)
+def write_workbooks(cards: list[Sorted], keep_path: Path, bulk_path: Path, currency: str, sources: list[str]) -> None:
+    """One workbook per list, each opening on its cards with the collection summary as a second sheet."""
+    for path, title, quantity in ((keep_path, "Keep", KEEP), (bulk_path, "Bulk", BULK)):
+        workbook = Workbook()
+        workbook.active.title = title
+        _write_list(workbook.active, cards, quantity)
+        _write_summary(workbook.create_sheet("Summary"), cards, currency, sources)
+        workbook.save(path)
 
 
 def _write_summary(sheet, cards: list[Sorted], currency: str, sources: list[str]) -> None:
-    sheet.title = "Summary"
     _header(sheet, ["Group", "Cards", "Keep", "Bulk", f"Keep value ({currency})", f"Bulk value ({currency})"])
     groups = [(g, [s for s in cards if s.card.group == g]) for g in GROUPS]
     for name, members in [*(g for g in groups if g[1]), ("Total", cards)]:

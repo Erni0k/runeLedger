@@ -8,7 +8,7 @@ from pathlib import Path
 from .collection import read_collection, sort_collection
 from .playrate import load_play_rates
 from .prices import load_catalog, usd_to_pln_rate
-from .report import write_csvs, write_workbook
+from .report import write_csvs, write_workbooks
 
 REPO_DIR = Path(__file__).resolve().parent.parent
 CACHE_DIR = REPO_DIR / ".cache"
@@ -67,8 +67,10 @@ def main() -> None:
     output_dir = args.output_dir or args.collection.parent
     output_dir.mkdir(parents=True, exist_ok=True)
     stem = args.collection.stem
-    write_csvs(cards, source_columns, output_dir / f"{stem}-keep.csv", output_dir / f"{stem}-bulk.csv")
-    write_workbook(cards, output_dir / f"{stem}-sorted.xlsx", args.currency, sources)
+    import_dir = output_dir / f"{stem}-piltover-import"
+    import_dir.mkdir(exist_ok=True)
+    write_workbooks(cards, output_dir / f"{stem}-keep.xlsx", output_dir / f"{stem}-bulk.xlsx", args.currency, sources)
+    write_csvs(cards, source_columns, import_dir / "keep.csv", import_dir / "bulk.csv")
 
     keep, bulk = sum(s.keep for s in cards), sum(s.bulk for s in cards)
     unmatched = sum(1 for s in cards if s.card.catalog is None)
