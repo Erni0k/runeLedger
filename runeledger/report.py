@@ -1,49 +1,51 @@
-"""Excel overview plus keep / bulk CSVs."""
+"""Keep / bulk CSVs for re-importing into Piltover Archive, plus a readable Excel workbook."""
 
 import csv
+from collections.abc import Callable
 from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
-from openpyxl.styles import Font, PatternFill
+from openpyxl.styles import Border, Font, Side
 from openpyxl.utils import get_column_letter
 
 from .collection import GROUPS, Sorted
 
-COLUMNS = ["Card", "Number", "Type", "Domain", "Rarity", "Foil", "Qty", "Price", "Total", "Play %", "Keep", "Bulk", "Reason", "Note"]
-WIDTHS = [34, 10, 16, 16, 10, 6, 6, 9, 9, 8, 6, 6, 10, 30]
-EXTRA_CSV_COLUMNS = ["Group", "Price", "Play %", "Reason"]
+LIST_COLUMNS = ["Group", "Card", "Number", "Type", "Domain", "Rarity", "Foil", "Qty", "Price", "Total", "Play %", "Reason", "Note"]
+LIST_WIDTHS = [18, 34, 10, 16, 16, 10, 6, 6, 9, 9, 8, 10, 30]
 
 HEADER_FONT = Font(bold=True)
-KEEP_FILL = PatternFill("solid", fgColor="E2EFDA")
+GROUP_BORDER = Border(top=Side(style="medium"))
+
+Quantity = Callable[[Sorted], int]
+KEEP: Quantity = lambda s: s.keep
+BULK: Quantity = lambda s: s.bulk
 
 
 def write_csvs(cards: list[Sorted], source_columns: list[str], keep_path: Path, bulk_path: Path) -> None:
-    """Same columns as the Piltover Archive export, with Quantity split between the two files."""
-    for path, quantity_of in ((keep_path, lambda s: s.keep), (bulk_path, lambda s: s.bulk)):
+    """Exactly the Piltover Archive export format, with Quantity split between the two files."""
+    for path, quantity in ((keep_path, KEEP), (bulk_path, BULK)):
         with path.open("w", encoding="utf-8", newline="") as file:
-            writer = csv.DictWriter(file, fieldnames=source_columns + EXTRA_CSV_COLUMNS)
+            writer = csv.DictWriter(file, fieldnames=source_columns)
             writer.writeheader()
-            for s in _by_group_and_price(cards):
-                if quantity_of(s):
-                    writer.writerow({**s.card.row, "Quantity": quantity_of(s), "Group": s.card.group,
-                                     "Price": s.card.price, "Play %": _percent(s.card.play_rate), "Reason": s.reason})
+            for s in _ordered(cards):
+                if quantity(s):
+                    writer.writerow({**s.card.row, "Quantity": quantity(s)})
 
 
 def write_workbook(cards: list[Sorted], path: Path, currency: str, sources: list[str]) -> None:
-    groups = {name: [s for s in cards if s.card.group == name] for name in GROUPS}
-    groups = {name: members for name, members in groups.items() if members}
     workbook = Workbook()
-    _write_summary(workbook.active, groups, currency, sources)
-    for name, members in groups.items():
-        _write_group(workbook.create_sheet(name), members)
+    _write_summary(workbook.active, cards, currency, sources)
+    _write_list(workbook.create_sheet("Keep"), cards, KEEP)
+    _write_list(workbook.create_sheet("Bulk"), cards, BULK)
     workbook.save(path)
 
 
-def _write_summary(sheet, groups: dict[str, list[Sorted]], currency: str, sources: list[str]) -> None:
+def _write_summary(sheet, cards: list[Sorted], currency: str, sources: list[str]) -> None:
     sheet.title = "Summary"
     _header(sheet, ["Group", "Cards", "Keep", "Bulk", f"Keep value ({currency})", f"Bulk value ({currency})"])
-    for name, members in [*groups.items(), ("Total", [s for m in groups.values() for s in m])]:
+    groups = [(g, [s for s in cards if s.card.group == g]) for g in GROUPS]
+    for name, members in [*(g for g in groups if g[1]), ("Total", cards)]:
         sheet.append([
             name,
             sum(s.card.quantity for s in members),
@@ -57,32 +59,38 @@ def _write_summary(sheet, groups: dict[str, list[Sorted]], currency: str, source
     sheet.append([f"Generated {date.today().isoformat()}"])
     for source in sources:
         sheet.append([source])
-    for index, width in enumerate([20, 8, 8, 8, 16, 16], start=1):
-        sheet.column_dimensions[get_column_letter(index)].width = width
+    _widths(sheet, [20, 8, 8, 8, 16, 16])
 
 
-def _write_group(sheet, members: list[Sorted]) -> None:
-    _header(sheet, COLUMNS)
-    for s in _by_group_and_price(members):
+def _write_list(sheet, cards: list[Sorted], quantity: Quantity) -> None:
+    """Cards grouped Legends, Battlefields, domains, ...; most valuable first, a line where each group starts."""
+    _header(sheet, LIST_COLUMNS)
+    previous_group = None
+    for s in _ordered(cards):
+        if not (qty := quantity(s)):
+            continue
         card = s.card
         sheet.append([
-            card.name, card.row["Variant Number"],
+            card.group, card.name, card.row["Variant Number"],
             card.catalog.card_type if card.catalog else "",
             " / ".join(card.catalog.domains) or "Colorless" if card.catalog else "",
-            card.row["Rarity"], "yes" if card.foil else "", card.quantity,
-            card.price, None if card.price is None else round(card.price * card.quantity, 2),
-            _percent(card.play_rate), s.keep, s.bulk, s.reason, card.note,
+            card.row["Rarity"], "yes" if card.foil else "", qty,
+            card.price, None if card.price is None else round(card.price * qty, 2),
+            None if card.play_rate is None else round(card.play_rate * 100, 1),
+            s.reason, card.note,
         ])
-        if s.keep:
+        if previous_group not in (None, card.group):
             for cell in sheet[sheet.max_row]:
-                cell.fill = KEEP_FILL
-    for row in sheet.iter_rows(min_row=2, min_col=8, max_col=9):
-        for cell in row:
+                cell.border = GROUP_BORDER
+        previous_group = card.group
+
+    for name in ("Price", "Total"):
+        column = LIST_COLUMNS.index(name) + 1
+        for (cell,) in sheet.iter_rows(min_row=2, min_col=column, max_col=column):
             cell.number_format = "0.00"
     sheet.freeze_panes = "A2"
     sheet.auto_filter.ref = sheet.dimensions
-    for index, width in enumerate(WIDTHS, start=1):
-        sheet.column_dimensions[get_column_letter(index)].width = width
+    _widths(sheet, LIST_WIDTHS)
 
 
 def _header(sheet, columns: list[str]) -> None:
@@ -91,9 +99,10 @@ def _header(sheet, columns: list[str]) -> None:
         cell.font = HEADER_FONT
 
 
-def _by_group_and_price(cards: list[Sorted]) -> list[Sorted]:
+def _widths(sheet, widths: list[int]) -> None:
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[get_column_letter(index)].width = width
+
+
+def _ordered(cards: list[Sorted]) -> list[Sorted]:
     return sorted(cards, key=lambda s: (GROUPS.index(s.card.group), s.card.price is None, -(s.card.price or 0), s.card.name))
-
-
-def _percent(rate: float | None) -> float | None:
-    return None if rate is None else round(rate * 100, 1)
