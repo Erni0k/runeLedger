@@ -4,3 +4,5 @@ output/
 *.xlsx
 *.csv
 .claude/skills/
+.cache/
+.env
