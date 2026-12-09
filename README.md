@@ -1,59 +1,59 @@
 # runeLedger
 
-Dzieli kolekcję kart Riftbound wyeksportowaną z Piltover Archive (CSV) na karty do zatrzymania i bulk.
+Splits a Riftbound card collection exported from Piltover Archive (CSV) into cards to keep and bulk.
 
-Karta trafia do **keep**, jeśli:
+A card goes to **keep** if it is:
 
-- jest **wartościowa**: kosztuje co najmniej `--min-value` (domyślnie 2 zł). Zostają wszystkie kopie.
-- jest **grywalna**: występuje w co najmniej `--min-play-rate` procent decków turniejowych z ostatnich `--days` dni (domyślnie 3% i 60 dni). Zostaje tyle kopii, ile wchodzi do decka (3, dla legend i battlefieldów 1, dla run 12), w pierwszej kolejności najdroższe. Nadmiarowe kopie idą do bulku.
+- **valuable**: worth at least `--min-value` (default 2 PLN). Every copy is kept.
+- **playable**: in at least `--min-play-rate` percent of tournament decks from the last `--days` days (default 3% and 60 days). A deck's worth of copies is kept (3, or 1 for legends and battlefields, 12 for runes), the most valuable copies first. Extra copies go to bulk.
 
-Wszystko inne trafia do **bulk**.
+Everything else goes to **bulk**.
 
-## Wynik
+## Output
 
-Obok pliku CSV (albo w `-o folder`) powstają:
+Next to the CSV (or in `-o folder`) you get:
 
-- `<nazwa>-keep.xlsx` i `<nazwa>-bulk.xlsx`: **do czytania**. Karty są pogrupowane w kolejności Legends, Battlefields, Fury, Calm, Mind, Body, Chaos, Order, Multi & Colorless, Runes, Tokens. W każdej grupie są posortowane od najdroższej, a gruba linia oddziela kolejne grupy. Każda karta ma typ, domenę, cenę, procent grywalności i powód decyzji, a filtr w nagłówku pozwala pokazać jedną grupę.
-- `<nazwa>-stats.xlsx`: statystyki kolekcji w arkuszach:
-  - **Overview**: liczba kart, unikatów i foili, wartość całej kolekcji oraz części keep i bulk, ile kart zostało jako wartościowe, a ile jako grywalne, źródła danych
-  - **Groups**, **Sets**, **Rarities**: liczba kart, keep/bulk i wartość w podziale na grupy, zestawy i rzadkość
-  - **Most valuable**: 20 najdroższych kart
-  - **Most played**: 20 Twoich kart najczęściej granych w turniejach (tylko z kluczem TopDeck.gg)
-- `<nazwa>-piltover-import\keep.csv` i `bulk.csv`: **tylko do importu w Piltover Archive**. Mają dokładnie ten sam format co eksport, zmienia się tylko ilość. W polskim Excelu otworzą się jako jedna kolumna, bo Excel oczekuje średników, a Piltover przecinków.
+- `<name>-keep.xlsx` and `<name>-bulk.xlsx`: **for reading**. Cards are grouped in the order Legends, Battlefields, Fury, Calm, Mind, Body, Chaos, Order, Multi & Colorless, Runes, Tokens. Each group is sorted from the most valuable card down, with a thick line between groups. Every card shows its type, domain, price, play rate and the reason for the decision, and the header filter can show a single group.
+- `<name>-stats.xlsx`: collection statistics, with these sheets:
+  - **Overview**: number of cards, unique cards and foils; value of the whole collection and of the keep and bulk parts; how many cards were kept as valuable and how many as playable; data sources
+  - **Groups**, **Sets**, **Rarities**: card counts, keep/bulk and value by group, set and rarity
+  - **Most valuable**: the 20 most valuable cards
+  - **Most played**: the 20 owned cards most played in tournaments (only with a TopDeck.gg key)
+- `<name>-piltover-import\keep.csv` and `bulk.csv`: **only for importing into Piltover Archive**. They have exactly the same format as the export, with only the quantity changed. In Excel with a Polish (or other comma-decimal) locale they open as a single column, because Excel expects semicolons there while Piltover uses commas.
 
-## Źródła danych
+## Data sources
 
-- Typ karty i domena: TCGplayer przez [tcgcsv.com](https://tcgcsv.com), dopasowane po numerze karty.
-- Ceny: domyślnie **Cardmarket**, czyli trend z publicznego cennika (price guide), osobno dla foil i non-foil, w euro. Cardmarket nie podaje numerów kart, więc karta jest dopasowywana po nazwie w edycji Cardmarketu, która ma najwięcej wspólnych nazw z danym zestawem. Jeśli jest kilka wersji o tej samej nazwie (np. zwykła i alt-art), wersja Standard dostaje najtańszą, a pozostałe najdroższą. Z opcją `--prices tcgplayer` ceny pochodzą z TCGplayera (rynek amerykański, w dolarach). Ceny są przeliczane po średnim kursie NBP.
-- Grywalność: decklisty z zakończonych turniejów. Data provided by [TopDeck.gg](https://topdeck.gg).
+- Card type and domain: TCGplayer via [tcgcsv.com](https://tcgcsv.com), matched by card number.
+- Prices: **Cardmarket** by default, using the trend from its public price guide, in EUR, separately for foil and non-foil. Cardmarket does not list card numbers, so each card is matched by name within the Cardmarket expansion that shares the most card names with its set. When several printings share a name (e.g. standard and alternate art), a Standard variant takes the cheapest and any other variant the most expensive. With `--prices tcgplayer` prices come from TCGplayer instead (US market, in USD). Prices are converted at the NBP (National Bank of Poland) average exchange rate.
+- Play rates: decklists from completed tournaments. Data provided by [TopDeck.gg](https://topdeck.gg).
 
-Do grywalności potrzebny jest darmowy klucz API TopDeck.gg, który wygenerujesz na <https://topdeck.gg/developers>. Bez klucza skrypt dzieli karty tylko po cenie. Skopiuj `.env.example` do `.env` i wpisz w nim klucz:
+Play rates need a free TopDeck.gg API key, which you can generate at <https://topdeck.gg/developers>. Without a key the script splits cards by price only. Copy `.env.example` to `.env` and put your key in it:
 
 ```
-TOPDECK_API_KEY=twój-klucz
+TOPDECK_API_KEY=your-key
 ```
 
-Plik `.env` jest w `.gitignore`, więc klucz nie trafi do repo. Zamiast pliku możesz też ustawić zmienną środowiskową `TOPDECK_API_KEY`. Pobrane statystyki są zapisywane na dany dzień w `.cache/`, więc kolejne uruchomienia tego samego dnia nie odpytują już API.
+`.env` is listed in `.gitignore`, so the key never reaches the repo. You can also set the `TOPDECK_API_KEY` environment variable instead of using the file. Downloaded play rates are cached per day in `.cache/`, so later runs on the same day don't call the API again.
 
-## Instalacja
+## Installation
 
 ```powershell
 python -m venv .venv
 .venv\Scripts\pip install -r requirements.txt
 ```
 
-## Użycie
+## Usage
 
 ```powershell
-.venv\Scripts\python -m runeledger "C:\ścieżka\piltover-collection.csv"
+.venv\Scripts\python -m runeledger "C:\path\to\piltover-collection.csv"
 ```
 
-Opcje:
+Options:
 
-- `-o folder`: gdzie zapisać wynik
-- `--prices tcgplayer`: ceny z TCGplayera zamiast z Cardmarketu
-- `--currency EUR` albo `--currency USD`: waluta wyniku (wtedy `--min-value` też jest w tej walucie)
-- `--min-value 5`: próg wartości karty
-- `--min-play-rate 5`: próg grywalności w procentach
-- `--days 30`: z ilu ostatnich dni brać turnieje
-- `--min-players 16`: licz tylko turnieje z co najmniej tyloma graczami (domyślnie wszystkie, łącznie z małymi lokalnymi eventami)
+- `-o folder`: where to write the results
+- `--prices tcgplayer`: prices from TCGplayer instead of Cardmarket
+- `--currency EUR` or `--currency USD`: output currency (`--min-value` is then in that currency too)
+- `--min-value 5`: value threshold per card
+- `--min-play-rate 5`: play rate threshold, in percent
+- `--days 30`: how many recent days of tournaments to use
+- `--min-players 16`: only count tournaments with at least this many players (default: all, including small local events)
